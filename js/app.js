@@ -111,9 +111,10 @@ function renderHome(open) {
   view.home.replaceChildren(...sorted.map((l) => {
     const { open: todo, done } = L.splitItems(l);
     const status = todo.length ? `${todo.length} to do` : done.length ? 'All done' : 'Empty';
+    const kind = L.isReusable(l) ? 'Reusable' : '';
     const who = !isOwner(l) ? `From ${l.ownerName}` : l.members.length > 1 ? `Shared with ${l.members.length - 1}` : '';
     return h('li', { 'data-id': l.id, class: `card c-${l.color}` + (l === open ? ' current' : '') },
-      h('a', { href: `#/l/${l.id}`, 'aria-current': l === open ? 'page' : null }, h('span', { class: 'card-name' }, l.name), h('span', { class: 'card-sub' }, [status, who].filter(Boolean).join(' · '))),
+      h('a', { href: `#/l/${l.id}`, 'aria-current': l === open ? 'page' : null }, h('span', { class: 'card-name' }, l.name), h('span', { class: 'card-sub' }, [status, kind, who].filter(Boolean).join(' · '))),
       sorted.length > 1 && h('span', { class: 'grip', 'data-grip': '', 'aria-hidden': 'true' }, icon('grip')));
   }));
   if (!sorted.length) view.home.replaceChildren(h('li', { class: 'empty' }, h('p', {}, 'No lists yet. Make one for groceries, a trip, or that thing you keep forgetting.')));
@@ -149,9 +150,9 @@ function renderList(list) {
 
   const focused = document.activeElement?.closest?.('.item')?.dataset.id, cls = document.activeElement?.className;
   view.open.replaceChildren(...open.map((i) => row(list, i)));
-  if (!open.length) view.open.replaceChildren(h('li', { class: 'empty' }, done.length ? h('p', {}, 'All done. Nice work.') : h('p', {}, 'Nothing here yet. Add something below, or paste a whole list at once.')));
+  if (!open.length) view.open.replaceChildren(h('li', { class: 'empty' }, done.length && L.isReusable(list) ? [h('p', {}, 'All done. Start over whenever you need this list again.'), h('button', { type: 'button', class: 'btn primary', onclick: () => startOver(list.id) }, 'Start over')] : done.length ? h('p', {}, 'All done. Nice work.') : h('p', {}, 'Nothing here yet. Add something below, or paste a whole list at once.')));
   view.done.replaceChildren(...(done.length ? [
-    h('div', { class: 'done-head' }, h('button', { type: 'button', class: 'link', 'aria-expanded': String(showDone), onclick: () => { showDone = !showDone; render(); } }, icon('chevron'), `Done (${done.length})`), h('button', { type: 'button', class: 'link', onclick: () => clearDone(list.id) }, 'Clear')),
+    h('div', { class: 'done-head' }, h('button', { type: 'button', class: 'link', 'aria-expanded': String(showDone), onclick: () => { showDone = !showDone; render(); } }, icon('chevron'), `Done (${done.length})`), L.isReusable(list) ? open.length > 0 && h('button', { type: 'button', class: 'link', onclick: () => startOver(list.id) }, 'Start over') : h('button', { type: 'button', class: 'link', onclick: () => clearDone(list.id) }, 'Clear')),
     showDone && h('ul', { class: 'items' }, done.map((i) => row(list, i)))].filter(Boolean) : []));
   if (focused && document.activeElement === document.body) document.querySelector(`.item[data-id="${focused}"] .${cls.split(' ')[0]}`)?.focus({ preventScroll: true });
 }
@@ -186,6 +187,15 @@ function removeItems(listId, items, msg) {
 const find = (id) => lists?.find((l) => l.id === id);
 const clearDone = (id) => { const d = L.splitItems(find(id)).done; if (d.length) removeItems(id, d, `Cleared ${plural(d.length, 'item')}.`); };
 
+function startOver(id) {
+  const { done } = L.splitItems(find(id)); if (!done.length) return;
+  save(store.changeItems(id, Object.fromEntries(done.map((i) => [i.id, { done: false, doneAt: 0 }]))));
+  toast('Everything is unchecked.', 'Undo', () => {
+    const still = new Set(L.itemsOf(find(id)).map((i) => i.id)); // someone may have deleted one since
+    save(store.changeItems(id, Object.fromEntries(done.filter((i) => still.has(i.id)).map((i) => [i.id, { done: true, doneAt: i.doneAt }]))));
+  });
+}
+
 function itemSheet(listId, itemId) {
   const list = find(listId), item = L.itemsOf(list).find((i) => i.id === itemId); if (!item) return;
   const open = L.splitItems(list).open, at = open.findIndex((i) => i.id === itemId);
@@ -217,12 +227,13 @@ function sendTo(verb, fromId, item) {
 function listMenu(id) {
   const l = find(id), own = isOwner(l), { done } = L.splitItems(l);
   menu(l.name, [
-    own && ['Name and color', () => listSheet(id)],
+    own && ['Name, color and options', () => listSheet(id)],
     [own ? 'Share' : 'Who\'s on this list', () => shareSheet(id)],
     [l.sort === 'az' ? 'Sort: use my own order' : 'Sort: A to Z', () => save(store.updateList(id, { sort: l.sort === 'az' ? 'manual' : 'az' }))],
-    done.length && ['Uncheck everything', () => { const ids = done.map((i) => i.id); save(store.changeItems(id, Object.fromEntries(ids.map((x) => [x, { done: false, doneAt: 0 }])))); toast('Everything is unchecked.', 'Undo', () => save(store.changeItems(id, Object.fromEntries(done.map((x) => [x.id, { done: true, doneAt: x.doneAt }]))))); }],
+    done.length && [L.isReusable(l) ? 'Start over' : 'Uncheck everything', () => startOver(id)],
+    ['Reusable list: ' + (L.isReusable(l) ? 'turn off' : 'turn on'), () => { const on = !L.isReusable(l); save(store.changeItems(id, L.reusable(on))); toast(on ? 'Reusable. Start over keeps every item.' : 'No longer reusable.'); }],
     ['Make a copy', () => {
-      const items = Object.fromEntries(L.itemsOf(l).map(({ id: _, ...i }) => [L.newId(), i]));
+      const items = { ...Object.fromEntries(L.itemsOf(l).map(({ id: _, ...i }) => [L.newId(), i])), ...(L.isReusable(l) && L.reusable(true)) };
       const r = store.createList({ name: `${l.name.slice(0, L.LIMITS.name - 5)} copy`, color: l.color, sort: l.sort, items }); save(r.saved); go(r.id); toast('Copied. This one is only yours.');
     }],
     ['Copy as text', () => copyText(L.listAsText(l), 'List copied.')],
@@ -233,13 +244,17 @@ function listMenu(id) {
 }
 function listSheet(id) {
   const l = id && find(id), color = l?.color || L.COLORS[lists.length % L.COLORS.length];
-  sheet(l ? 'Name and color' : 'New list', (close) => form({}, (f) => {
+  sheet(l ? 'List options' : 'New list', (close) => form({}, (f) => {
     const name = f.get('name').trim(); if (!name) throw fail('Give the list a name.');
-    if (l) save(store.updateList(id, { name, color: f.get('color') }));
-    else { const r = store.createList({ name, color: f.get('color') }); save(r.saved); go(r.id); }
+    const reuse = f.has('reuse');
+    if (l) {
+      save(store.updateList(id, { name, color: f.get('color') }));
+      if (reuse !== L.isReusable(l)) save(store.changeItems(id, L.reusable(reuse)));
+    } else { const r = store.createList({ name, color: f.get('color'), items: reuse ? L.reusable(true) : {} }); save(r.saved); go(r.id); }
     close();
   }, [field('Name', { name: 'name', value: l?.name || '', maxlength: L.LIMITS.name, placeholder: 'Groceries', 'data-focus': '' }),
-    h('fieldset', { class: 'swatches' }, h('legend', {}, 'Color'), L.COLORS.map((c) => h('label', { class: `c-${c}`, title: c }, h('input', { type: 'radio', name: 'color', value: c, checked: c === color, 'aria-label': c }), h('span', {}))))], l ? 'Save' : 'Create list'));
+    h('fieldset', { class: 'swatches' }, h('legend', {}, 'Color'), L.COLORS.map((c) => h('label', { class: `c-${c}`, title: c }, h('input', { type: 'radio', name: 'color', value: c, checked: c === color, 'aria-label': c }), h('span', {})))),
+    h('div', { class: 'checks' }, h('label', {}, h('input', { type: 'checkbox', name: 'reuse', checked: !!l && L.isReusable(l) }), h('span', {}, 'Reusable', h('small', {}, 'Keeps your items, so you can uncheck them all and start over.')))) ], l ? 'Save' : 'Create list'));
 }
 function shareSheet(id) {
   const box = h('ul', { class: 'people' });

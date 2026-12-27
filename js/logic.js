@@ -1,5 +1,5 @@
 // Pure helpers: no screen, no network. Easy to test.
-export const LIMITS = { items: 500, text: 200, note: 500, name: 60, people: 30 };
+export const LIMITS = { items: 490, text: 200, note: 500, name: 60, people: 30 };
 export const COLORS = ['sun', 'coral', 'pink', 'violet', 'sky', 'mint', 'lime', 'stone'];
 
 export const normalize = (s) => (s || '').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -14,6 +14,11 @@ export function itemsOf(list) {
     .filter(([, i]) => i && typeof i.text === 'string' && i.text)
     .map(([id, i]) => ({ id, text: i.text, note: i.note || '', done: !!i.done, order: Number(i.order) || 0, by: i.by || '', doneAt: i.doneAt || 0 }));
 }
+/** List options live beside the items under a key that itemsOf() skips, so
+ *  anyone on the list can change them and firestore.rules stays the same. */
+export const isReusable = (list) => list?.items?._settings?.reusable === true;
+export const reusable = (on) => ({ _settings: { reusable: on } });
+
 export function splitItems(list) {
   const all = itemsOf(list);
   const byName = (a, b) => a.text.localeCompare(b.text, undefined, { sensitivity: 'base', numeric: true });
