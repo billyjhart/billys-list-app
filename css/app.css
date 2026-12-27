@@ -70,3 +70,8 @@ fieldset { border: 0; padding: 0; min-width: 0 } legend { margin-bottom: 8px } .
 .toast.in-sheet { position: sticky; bottom: 12px; margin: 0 12px 12px }
 .checks small { display: block; color: var(--mute) }
 .empty .btn { margin-top: 14px }
+.demo a { font-weight: 600; white-space: nowrap }
+.demo-tag { background: #17171b; color: #fff; font-size: 14px; font-weight: 650; padding: 4px 10px; border-radius: 8px; margin-left: 4px }
+.try { border-top: 2px solid var(--ink); padding-top: 16px; display: grid; gap: 12px }
+@media (min-width: 860px) { .demo-tag { margin-left: 14px } }
+.try .btn { text-decoration: none }

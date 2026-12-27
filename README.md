@@ -1,6 +1,6 @@
 # Billy's List App
 
-Shared lists for friends and family. Invite only. Runs on GitHub Pages, with Firebase's free plan for sign-in and data.
+Shared lists for friends and family. Invite only, with a public demo at https://billyjhart.me/billys-list-app/?demo that needs no account. Runs on GitHub Pages, with Firebase's free plan for sign-in and data.
 
 ## Set up Firebase
 
@@ -37,7 +37,7 @@ Open the app in Safari, then Share > Add to Home Screen. On Android, use Chrome'
 ## How it works
 
 - `index.html`, `css/`, `js/`: the app. No build step, so editing a file and pushing it is all it takes.
-- `js/store-firebase.js`: everything that talks to Firebase. `js/store-demo.js` is the pretend version behind `?demo`.
+- `js/store-firebase.js`: everything that talks to Firebase. `js/store-demo.js` is the pretend version behind the public demo at `?demo`. The demo never loads Firebase, and it resets on reload.
 - `firestore.rules`: who can see and change what. This is the real lock on the data. If you change it, publish it again in the console.
 - `vendor/firebase.js`: Firebase 13.5.1, bundled so the app opens offline.
 - `sw.js`: offline support.
