@@ -6,6 +6,8 @@ const demo = new URLSearchParams(location.search).has('demo');
 const store = await import(demo ? './store-demo.js' : './store-firebase.js');
 const root = document.getElementById('app');
 const HOME = location.origin + location.pathname;
+// Where the demo leads back to. The sign-in page links to ?demo=signin; everyone else came from the website.
+const EXIT = new URLSearchParams(location.search).get('demo') === 'signin' ? { href: HOME, label: 'Back to sign in' } : { href: 'https://billyjhart.me/#projects', label: 'Back to billyjhart.me' };
 
 let me = null, lists = null, order = [], stops = [], view = null, showDone = true, authMode = 'signin';
 const current = () => lists?.find((l) => l.id === decodeURIComponent(location.hash.match(/^#\/l\/(.+)$/)?.[1] || ''));
@@ -57,7 +59,7 @@ function signInScreen() {
   };
   gate(logo(), h('p', { class: 'lede' }, 'Shared lists for friends and family. You need an invitation to get in.'), googleBtn, err,
     h('details', { open: authMode !== 'signin' }, h('summary', {}, 'Use email and password'), forms[authMode]()),
-    h('div', { class: 'try' }, h('p', {}, 'Just looking? The demo has sample lists and needs no account.'), h('a', { class: 'btn', href: '?demo' }, 'Try the demo')));
+    h('div', { class: 'try' }, h('p', {}, 'Just looking? The demo has sample lists and needs no account.'), h('a', { class: 'btn', href: '?demo=signin' }, 'Try the demo')));
 }
 
 const SCREENS = {
@@ -101,7 +103,7 @@ function buildShell() {
   sortable(view.home, 'li', (id, ids, moved) => { if (moved) { order = ids; save(store.saveOrder(ids)); } render(); });
   root.replaceChildren(h('div', { class: 'shell' },
     h('nav', { class: 'side', 'aria-label': 'Your lists' },
-      demo && h('p', { class: 'demo' }, h('strong', {}, 'You\'re in the demo.'), ' Try anything. These are sample lists, and they reset when you reload. ', h('a', { href: 'https://billyjhart.me/#projects' }, 'Back to billyjhart.me')),
+      demo && h('p', { class: 'demo' }, h('strong', {}, 'You\'re in the demo.'), ' Try anything. These are sample lists, and they reset when you reload. ', h('a', { href: EXIT.href }, EXIT.label)),
       h('div', { class: 'side-head' }, h('h1', {}, 'Lists'), iconBtn('gear', 'Settings', settings)),
       view.home, h('button', { type: 'button', class: 'btn primary new-list', onclick: () => listSheet() }, icon('plus'), 'New list')),
     view.pane));
@@ -300,7 +302,7 @@ function settings() {
     h('div', { class: 'menu' },
       me.admin && h('button', { type: 'button', onclick: () => { close(); peopleSheet(); } }, 'People who can use the app'),
       lists.length > 0 && h('button', { type: 'button', onclick: () => { close(); exportSheet(); } }, 'Print or save lists as PDF'),
-      h('button', { type: 'button', onclick: () => { close(); store.signOut(); } }, demo ? 'Leave the demo' : 'Sign out'),
+      h('button', { type: 'button', onclick: () => { close(); if (demo) location.href = EXIT.href; else store.signOut(); } }, demo ? 'Leave the demo' : 'Sign out'),
       !demo && h('button', { type: 'button', class: 'danger', onclick: () => { close(); deleteSheet(); } }, 'Delete my account'))]);
 }
 function exportSheet() {

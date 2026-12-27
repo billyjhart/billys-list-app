@@ -1,6 +1,6 @@
 // Keeps the app opening without a signal. Tries the network first so updates
 // arrive right away, and falls back to the saved copy when it is slow or offline.
-const CACHE = 'billys-lists-v2';
+const CACHE = 'billys-lists-v3';
 const FILES = ['./', 'css/app.css', 'js/theme.js', 'js/app.js', 'js/ui.js', 'js/logic.js', 'js/config.js', 'js/store-firebase.js', 'js/store-demo.js', 'vendor/firebase.js', 'fonts/bricolage.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
