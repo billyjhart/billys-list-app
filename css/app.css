@@ -68,3 +68,5 @@ fieldset { border: 0; padding: 0; min-width: 0 } legend { margin-bottom: 8px } .
 #print { display: none }
 @media print { body { background: #fff; color: #000 } #app, #toasts, dialog { display: none !important } #print { display: block } #print section { break-after: page } #print section:last-child { break-after: auto } #print h1 { margin-bottom: 14px } #print li { display: flex; gap: 12px; padding: 7px 0; border-bottom: 1px solid #ccc; break-inside: avoid } #print i { width: 18px; height: 18px; border: 1.5px solid #000; font: 14px/16px sans-serif; text-align: center; flex: none } #print .x span { text-decoration: line-through } #print small { display: block } }
 .toast.in-sheet { position: sticky; bottom: 12px; margin: 0 12px 12px }
+.checks small { display: block; color: var(--mute) }
+.empty .btn { margin-top: 14px }
