@@ -57,7 +57,7 @@ function signInScreen() {
   };
   gate(logo(), h('p', { class: 'lede' }, 'Shared lists for friends and family. You need an invitation to get in.'), googleBtn, err,
     h('details', { open: authMode !== 'signin' }, h('summary', {}, 'Use email and password'), forms[authMode]()),
-    h('p', { class: 'links' }, h('a', { href: '?demo' }, 'Look around with sample lists')));
+    h('div', { class: 'try' }, h('p', {}, 'Just looking? The demo has sample lists and needs no account.'), h('a', { class: 'btn', href: '?demo' }, 'Try the demo')));
 }
 
 const SCREENS = {
@@ -101,7 +101,7 @@ function buildShell() {
   sortable(view.home, 'li', (id, ids, moved) => { if (moved) { order = ids; save(store.saveOrder(ids)); } render(); });
   root.replaceChildren(h('div', { class: 'shell' },
     h('nav', { class: 'side', 'aria-label': 'Your lists' },
-      demo && h('p', { class: 'demo' }, 'Sample lists. Nothing here is saved. ', h('a', { href: HOME }, 'Leave')),
+      demo && h('p', { class: 'demo' }, h('strong', {}, 'You\'re in the demo.'), ' Try anything. These are sample lists, and they reset when you reload. ', h('a', { href: 'https://billyjhart.me/#projects' }, 'Back to billyjhart.me')),
       h('div', { class: 'side-head' }, h('h1', {}, 'Lists'), iconBtn('gear', 'Settings', settings)),
       view.home, h('button', { type: 'button', class: 'btn primary new-list', onclick: () => listSheet() }, icon('plus'), 'New list')),
     view.pane));
@@ -146,7 +146,7 @@ function renderList(list) {
   const { open, done } = L.splitItems(list);
   p.className = `pane c-${list.color}`;
   const people = !isOwner(list) ? `Shared by ${list.ownerName}` : list.members.length > 1 ? `Shared with ${plural(list.members.length - 1, 'person').replace('persons', 'people')}` : 'Only you';
-  view.head.replaceChildren(h('div', { class: 'bar' }, iconBtn('back', 'All lists', () => go(), 'only-phone'), h('button', { type: 'button', class: 'who', onclick: () => shareSheet(list.id) }, icon('people'), people), iconBtn('more', 'List options', () => listMenu(list.id))), h('h2', {}, list.name));
+  view.head.replaceChildren(h('div', { class: 'bar' }, iconBtn('back', 'All lists', () => go(), 'only-phone'), demo && h('span', { class: 'demo-tag' }, 'Demo'), h('button', { type: 'button', class: 'who', onclick: () => shareSheet(list.id) }, icon('people'), people), iconBtn('more', 'List options', () => listMenu(list.id))), h('h2', {}, list.name));
 
   const focused = document.activeElement?.closest?.('.item')?.dataset.id, cls = document.activeElement?.className;
   view.open.replaceChildren(...open.map((i) => row(list, i)));
@@ -280,7 +280,7 @@ function shareSheet(id) {
   }, [field('Share with', { type: 'email', name: 'email', placeholder: 'name@example.com', inputmode: 'email', autocomplete: 'off' })], 'Share'), box,
   h('p', { class: 'muted small' }, 'Everyone here can add, edit and check off items. Only the owner can rename, share or delete the list.')]);
 }
-const inviteNote = (e) => toast(`${e} can now sign in. The app doesn't email them.`, 'Copy a message', () => copyText(`I've added you to my list app. Sign in here with ${e}: ${HOME}`, 'Message copied. Paste it into a text or email.'));
+const inviteNote = (e) => demo ? toast(`In the real app, ${e} could now sign in. The demo doesn't contact anyone.`) : toast(`${e} can now sign in. The app doesn't email them.`, 'Copy a message', () => copyText(`I've added you to my list app. Sign in here with ${e}: ${HOME}`, 'Message copied. Paste it into a text or email.'));
 async function copyText(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch { sheet('Copy this', () => h('textarea', { rows: 8, readonly: true, 'data-focus': '', 'aria-label': 'Text to copy' }, t)); } }
 function printLists(ls) {
   document.getElementById('print').replaceChildren(...ls.map((l) => { const { open, done } = L.splitItems(l); return h('section', {}, h('h1', {}, l.name), h('ul', {}, [...open, ...done].map((i) => h('li', { class: i.done ? 'x' : '' }, h('i', {}, i.done ? '✓' : ''), h('span', {}, i.text, i.note && h('small', {}, i.note)))))); }));
@@ -295,7 +295,7 @@ function settings() {
     form({ class: 'inline' }, async (f) => { const n = f.get('name').trim(); if (!n) throw fail('Enter a name.'); await friendly(store.setName(n)); toast('Name saved.'); }, [field('Your name', { name: 'name', value: me.name, maxlength: 50, autocomplete: 'name' })], 'Save'),
     h('fieldset', { class: 'seg' }, h('legend', {}, 'Appearance'), [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('label', {}, h('input', { type: 'radio', name: 'theme', value: v, checked: v === theme, onchange: () => {
       if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
-      try { v === 'auto' ? localStorage.removeItem('lists-theme') : localStorage.setItem('lists-theme', v); } catch {}
+      if (!demo) try { v === 'auto' ? localStorage.removeItem('lists-theme') : localStorage.setItem('lists-theme', v); } catch {}
     } }), h('span', {}, t)))),
     h('div', { class: 'menu' },
       me.admin && h('button', { type: 'button', onclick: () => { close(); peopleSheet(); } }, 'People who can use the app'),
@@ -330,4 +330,5 @@ addEventListener('hashchange', render);
 const net = () => document.body.classList.toggle('offline', !navigator.onLine);
 addEventListener('online', net); addEventListener('offline', net); net();
 store.onSession(onSession);
-if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(console.warn);
+if (demo) store.playSam(() => current()?.id, toast);
+if (!demo && ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker?.register('sw.js').catch(console.warn);
