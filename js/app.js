@@ -110,7 +110,7 @@ function renderHome(open) {
   const sorted = L.sortLists(lists, order);
   view.home.replaceChildren(...sorted.map((l) => {
     const { open: todo, done } = L.splitItems(l);
-    const status = todo.length ? `${todo.length} to do` : done.length ? 'All done' : 'Empty';
+    const status = todo.length ? plural(todo.length, 'item') : done.length ? 'All done' : 'Empty';
     const kind = L.isReusable(l) ? 'Reusable' : '';
     const who = !isOwner(l) ? `From ${l.ownerName}` : l.members.length > 1 ? `Shared with ${l.members.length - 1}` : '';
     return h('li', { 'data-id': l.id, class: `card c-${l.color}` + (l === open ? ' current' : '') },
